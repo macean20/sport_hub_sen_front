@@ -21,13 +21,17 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
   String _searchQuery = '';
   final List<String> _filters = ['Tous', 'FOOT', 'BASKET', 'TENNIS'];
 
-  // Pagination
+  // Pagination (utilisée uniquement pour le filtre "Tous")
   final List<TerrainModel> _terrains = [];
   int _currentPage = 0;
   bool _isLastPage = false;
   bool _isLoading = false;
   bool _isLoadingMore = false;
   String? _errorMessage;
+
+  // Résultats filtrés côté serveur (non null quand un filtre type est actif)
+  List<TerrainModel>? _filteredTerrains;
+  bool _isFilterLoading = false;
 
   @override
   void initState() {
@@ -88,19 +92,47 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
     await _chargerTerrains();
   }
 
-  List<TerrainModel> get _terrainsFiltres {
-    var liste = _terrains;
+  Future<void> _appliquerFiltre(int index) async {
+    if (_selectedFilter == index) return;
+    setState(() {
+      _selectedFilter = index;
+      _searchController.clear();
+      _searchQuery = '';
+    });
 
-    // Filtre par type
-    if (_selectedFilter != 0) {
-      liste = liste.where((t) => t.type == _filters[_selectedFilter]).toList();
+    if (index == 0) {
+      setState(() => _filteredTerrains = null);
+      return;
     }
 
-    // Filtre par recherche
+    final token = ref.read(authProvider)?.token ?? '';
+    setState(() => _isFilterLoading = true);
+
+    try {
+      final result = await _terrainService.getTerrainsByType(
+        _filters[index],
+        token,
+      );
+      setState(() {
+        _filteredTerrains = result;
+        _isFilterLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _filteredTerrains = [];
+        _isFilterLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  List<TerrainModel> get _terrainsFiltres {
+    var liste = _filteredTerrains ?? _terrains;
+
     if (_searchQuery.isNotEmpty) {
       liste = liste.where((t) {
-        return t.nom.toLowerCase().startsWith(_searchQuery) ||
-            t.localisation.toLowerCase().startsWith(_searchQuery);
+        return t.nom.toLowerCase().contains(_searchQuery) ||
+            t.localisation.toLowerCase().contains(_searchQuery);
       }).toList();
     }
 
@@ -190,7 +222,7 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
         itemBuilder: (context, index) {
           final selected = _selectedFilter == index;
           return GestureDetector(
-            onTap: () => setState(() => _selectedFilter = index),
+            onTap: () => _appliquerFiltre(index),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -218,7 +250,7 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
   }
 
   Widget _buildContent() {
-    if (_isLoading) {
+    if (_isLoading || _isFilterLoading) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.primary),
       );
@@ -279,8 +311,10 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
   }
 
   Widget _buildChargerPlusButton() {
-    // Cache si recherche active (on filtre localement)
-    if (_searchQuery.isNotEmpty) return const SizedBox.shrink();
+    // Cache si filtre type actif ou recherche active
+    if (_filteredTerrains != null || _searchQuery.isNotEmpty) {
+      return const SizedBox.shrink();
+    }
 
     if (_isLastPage && !_isLoadingMore) {
       return Padding(

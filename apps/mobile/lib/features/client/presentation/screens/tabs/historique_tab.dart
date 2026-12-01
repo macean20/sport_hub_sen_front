@@ -26,16 +26,11 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
   int _selectedFilter = 0;
   final List<String> _filters = ['Terrains', 'Coach', 'Tournois'];
 
-  // Suivi des paiements en cours
   final Set<int> _payingIds = {};
-
-  // IDs des réservations déjà évaluées dans cette session
-  // TODO: quand le backend renvoie evaluationDonnee dans ReservationModel,
-  // remplacer ce Set par r.evaluationDonnee
   final Set<int> _evaluatedIds = {};
-
-  // IDs des évaluations en cours d'envoi
   final Set<int> _evaluatingIds = {};
+  final Set<int> _evaluatedCoachIds = {};
+  final Set<int> _evaluatingCoachIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -800,63 +795,6 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
     );
   }
 
-  // void _confirmerEspeces(ReservationModel reservation) {
-  //   showDialog(
-  //     context: context,
-  //     builder: (ctx) => AlertDialog(
-  //       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-  //       title: const Text('Paiement en espèces'),
-  //       content: Column(
-  //         mainAxisSize: MainAxisSize.min,
-  //         crossAxisAlignment: CrossAxisAlignment.start,
-  //         children: [
-  //           const Text('Vous avez choisi de payer en espèces sur place.'),
-  //           const SizedBox(height: 12),
-  //           if (reservation.montantTotal != null)
-  //             Container(
-  //               padding: const EdgeInsets.all(12),
-  //               decoration: BoxDecoration(
-  //                 color: AppColors.primary.withOpacity(0.08),
-  //                 borderRadius: BorderRadius.circular(10),
-  //               ),
-  //               child: Row(
-  //                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //                 children: [
-  //                   const Text(
-  //                     'Montant à payer',
-  //                     style: TextStyle(color: Colors.black54),
-  //                   ),
-  //                   Text(
-  //                     '${reservation.montantTotal!.toInt()} FCFA',
-  //                     style: const TextStyle(
-  //                       color: AppColors.primary,
-  //                       fontWeight: FontWeight.bold,
-  //                       fontSize: 16,
-  //                     ),
-  //                   ),
-  //                 ],
-  //               ),
-  //             ),
-  //           const SizedBox(height: 12),
-  //           const Text(
-  //             'Veuillez vous présenter sur place avec le montant exact.',
-  //             style: TextStyle(color: Colors.grey, fontSize: 13),
-  //           ),
-  //         ],
-  //       ),
-  //       actions: [
-  //         TextButton(
-  //           onPressed: () => Navigator.pop(ctx),
-  //           child: const Text(
-  //             'Fermer',
-  //             style: TextStyle(color: AppColors.textSecondary),
-  //           ),
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
   void _confirmerEspeces(ReservationModel reservation) {
     showDialog(
       context: context,
@@ -1182,7 +1120,242 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
     }
   }
 
-  // ── Séances coach (inchangé) ──────────────────────────────
+  // ── Évaluation coach ──────────────────────────────────────
+
+  void _showEvaluationCoachSheet(SeanceModel seance) {
+    int noteSelectionnee = 0;
+    final commentaireController = TextEditingController();
+    String? errorMsg;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: AppColors.textPrimary,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.textSecondary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Votre expérience avec le coach',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.black,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  seance.nomCoach ?? 'Coach #${seance.coachId}',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(5, (i) {
+                      final etoile = i + 1;
+                      return GestureDetector(
+                        onTap: () =>
+                            setSheetState(() => noteSelectionnee = etoile),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(
+                            etoile <= noteSelectionnee
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: AppColors.start,
+                            size: 40,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                if (noteSelectionnee > 0) ...[
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      _noteLabel(noteSelectionnee),
+                      style: const TextStyle(
+                        color: Colors.amber,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                TextField(
+                  controller: commentaireController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: 'Laisser un commentaire (facultatif)...',
+                    hintStyle: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.textPrimary,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.primary),
+                    ),
+                    contentPadding: const EdgeInsets.all(14),
+                  ),
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: AppColors.error,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(
+                          'Plus tard',
+                          style: TextStyle(color: Colors.grey.shade500),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: noteSelectionnee == 0
+                            ? null
+                            : () async {
+                                Navigator.pop(ctx);
+                                await _envoyerEvaluationCoach(
+                                  seance,
+                                  noteSelectionnee,
+                                  commentaireController.text.trim(),
+                                );
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.grey.shade200,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Publier mon avis',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _envoyerEvaluationCoach(
+    SeanceModel seance,
+    int note,
+    String commentaire,
+  ) async {
+    final token = ref.read(authProvider)?.token ?? '';
+    final id = seance.id!;
+
+    setState(() => _evaluatingCoachIds.add(id));
+
+    try {
+      await _evaluationService.evaluerCoach(
+        seanceCoachId: id,
+        note: note,
+        commentaire: commentaire.isEmpty ? null : commentaire,
+        token: token,
+      );
+
+      if (mounted) {
+        setState(() => _evaluatedCoachIds.add(id));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.star_rounded, color: AppColors.start),
+                const SizedBox(width: 8),
+                const Text('Merci pour votre avis !'),
+              ],
+            ),
+            backgroundColor: const Color(0xFF15803D),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        if (e.toString().contains('déjà évalué')) {
+          setState(() => _evaluatedCoachIds.add(id));
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _evaluatingCoachIds.remove(id));
+    }
+  }
+
+  // ── Séances coach ─────────────────────────────────────────
 
   Widget _buildSeances(String token) {
     return FutureBuilder<List<SeanceModel>>(
@@ -1383,6 +1556,62 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
                 ),
               ),
             ),
+          ],
+
+          // Section évaluation coach
+          if (isConfirmee && s.id != null) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFEEEEEE)),
+            const SizedBox(height: 12),
+            if (_evaluatedCoachIds.contains(s.id!))
+              Row(
+                children: [
+                  const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Avis envoyé',
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _evaluatingCoachIds.contains(s.id!)
+                      ? null
+                      : () => _showEvaluationCoachSheet(s),
+                  icon: _evaluatingCoachIds.contains(s.id!)
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.star_outline_rounded,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                  label: const Text(
+                    'Évaluer le coach',
+                    style: TextStyle(color: AppColors.primary),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    side: BorderSide(color: AppColors.primary.withOpacity(0.4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ],
       ),

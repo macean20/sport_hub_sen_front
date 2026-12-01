@@ -11,13 +11,16 @@ class EvaluationService {
     ),
   );
 
-  // POST /api/evaluations
-  // Body: { "note": 5, "commentaire": "...", "reservationId": 5, "seanceCoachId": null }
   Future<void> evaluerTerrain({
     required int reservationId,
-    required int note, // 1 à 5
+    required int note,
     required String token,
     String? commentaire,
+    List<String> criteres = const [
+      'PROPRETE',
+      'EQUIPEMENT',
+      'RAPPORT_QUALITE_PRIX',
+    ],
   }) async {
     try {
       await _dio.post(
@@ -25,6 +28,7 @@ class EvaluationService {
         data: {
           'note': note,
           'commentaire': commentaire ?? '',
+          'criteres': criteres,
           'reservationId': reservationId,
           'seanceCoachId': null,
         },
@@ -35,12 +39,16 @@ class EvaluationService {
     }
   }
 
-  // POST /api/evaluations pour un coach
   Future<void> evaluerCoach({
     required int seanceCoachId,
     required int note,
     required String token,
     String? commentaire,
+    List<String> criteres = const [
+      'PROFESSIONNALISME',
+      'PONCTUALITE',
+      'COMMUNICATION',
+    ],
   }) async {
     try {
       await _dio.post(
@@ -48,6 +56,7 @@ class EvaluationService {
         data: {
           'note': note,
           'commentaire': commentaire ?? '',
+          'criteres': criteres,
           'reservationId': null,
           'seanceCoachId': seanceCoachId,
         },

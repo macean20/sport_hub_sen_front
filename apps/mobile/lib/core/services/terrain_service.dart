@@ -53,6 +53,63 @@ class TerrainService {
     return content.map((json) => TerrainModel.fromJson(json)).toList();
   }
 
+  Future<List<TerrainModel>> getTerrainsByType(
+    String type,
+    String token,
+  ) async {
+    try {
+      final response = await _dio.get(
+        '/api/terrains/type',
+        queryParameters: {'type': type},
+        options: _authOptions(token),
+      );
+      return _parseList(response.data);
+    } on DioException catch (e) {
+      throw _readError(e, 'Impossible de filtrer par type');
+    }
+  }
+
+  Future<List<TerrainModel>> getTerrainsByLocalisation(
+    String ville,
+    String token,
+  ) async {
+    try {
+      final response = await _dio.get(
+        '/api/terrains/localisation',
+        queryParameters: {'ville': ville},
+        options: _authOptions(token),
+      );
+      return _parseList(response.data);
+    } on DioException catch (e) {
+      throw _readError(e, 'Impossible de filtrer par localisation');
+    }
+  }
+
+  Future<List<TerrainModel>> getTerrainsByPrixMax(
+    double prix,
+    String token,
+  ) async {
+    try {
+      final response = await _dio.get(
+        '/api/terrains/prix',
+        queryParameters: {'prix': prix},
+        options: _authOptions(token),
+      );
+      return _parseList(response.data);
+    } on DioException catch (e) {
+      throw _readError(e, 'Impossible de filtrer par prix');
+    }
+  }
+
+  List<TerrainModel> _parseList(dynamic data) {
+    final list = data is List
+        ? data
+        : data is Map
+        ? (data['content'] as List? ?? const [])
+        : const [];
+    return (list as List).map((json) => TerrainModel.fromJson(json)).toList();
+  }
+
   Future<List<TerrainModel>> getMesTerrainsGestionnaire(String token) async {
     try {
       final response = await _dio.get(
