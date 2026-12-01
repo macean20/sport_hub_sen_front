@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../models/user_model.dart';
+import '../providers/auth_provider.dart';
+import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/client/presentation/screens/home_client_screen.dart';
+import '../../features/coach/presentation/screens/home_coach_screen.dart';
+import '../../features/gestionnaire/presentation/screens/home_gestionnaire_screen.dart';
+
+class AppRoutes {
+  static const splash = '/';
+  static const login = '/login';
+  static const register = '/register';
+  static const home = '/home';
+  static const homeClient = '/home/client';
+  static const homeCoach = '/home/coach';
+  static const homeGestionnaire = '/home/gestionnaire';
+}
+
+// On passe "ref" au router pour qu'il puisse lire authProvider
+GoRouter createRouter(Ref ref) {
+  return GoRouter(
+    initialLocation: AppRoutes.splash,
+    
+    // Le "guard" — vérifie à chaque navigation si l'accès est autorisé
+    redirect: (context, state) {
+      final user = ref.read(authProvider);
+      final isAuthenticated = user != null;
+      final location = state.matchedLocation;
+
+      // Si pas connecté et essaie d'accéder à une page protégée → Login
+      final protectedRoutes = [
+        AppRoutes.homeClient,
+        AppRoutes.homeCoach,
+        AppRoutes.homeGestionnaire,
+      ];
+
+      if (!isAuthenticated && protectedRoutes.contains(location)) {
+        return AppRoutes.login;
+      }
+
+      // Si déjà connecté et essaie d'aller sur login/register → redirige vers son interface
+      if (isAuthenticated &&
+          (location == AppRoutes.login || location == AppRoutes.register)) {
+        return _getHomeRoute(user.role);
+      }
+
+      return null; // null = pas de redirection, on affiche la page demandée
+    },
+
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeClient,
+        builder: (context, state) => const HomeClientScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeCoach,
+        builder: (context, state) => const HomeCoachScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeGestionnaire,
+        builder: (context, state) => const HomeGestionnaireScreen(),
+      ),
+    ],
+  );
+}
+
+// Retourne la bonne route selon le rôle
+String _getHomeRoute(UserRole role) {
+  switch (role) {
+    case UserRole.COACH:
+      return AppRoutes.homeCoach;
+    case UserRole.GESTIONNAIRE:
+      return AppRoutes.homeGestionnaire;
+    default:
+      return AppRoutes.homeClient;
+  }
+}
+
+// Le provider du router — permet à main.dart d'y accéder
+final routerProvider = Provider<GoRouter>((ref) => createRouter(ref));
