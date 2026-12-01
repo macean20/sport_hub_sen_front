@@ -1,15 +1,35 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../../constants/api_constants.dart';
 
 abstract class ApiHelper {
-  static Dio createDio() => Dio(
-        BaseOptions(
-          baseUrl: ApiConstants.baseUrl,
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 10),
-          headers: {'Content-Type': 'application/json'},
-        ),
-      );
+  static VoidCallback? _onUnauthorized;
+
+  static void setUnauthorizedCallback(VoidCallback callback) {
+    _onUnauthorized = callback;
+  }
+
+  static Dio createDio() {
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: ApiConstants.baseUrl,
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+        headers: {'Content-Type': 'application/json'},
+      ),
+    );
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (DioException e, ErrorInterceptorHandler handler) {
+          if (e.response?.statusCode == 401) {
+            _onUnauthorized?.call();
+          }
+          handler.next(e);
+        },
+      ),
+    );
+    return dio;
+  }
 
   static Options authOptions(String token) {
     final cleaned = token.trim();

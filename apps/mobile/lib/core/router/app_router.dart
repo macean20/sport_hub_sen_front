@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
+import '../services/api_helper.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
@@ -20,10 +21,17 @@ class AppRoutes {
   static const homeGestionnaire = '/home/gestionnaire';
 }
 
-// On passe "ref" au router pour qu'il puisse lire authProvider
+// Écoute les changements d'auth pour que GoRouter réévalue le redirect
+class _AuthChangeNotifier extends ChangeNotifier {
+  _AuthChangeNotifier(Ref ref) {
+    ref.listen<UserModel?>(authProvider, (_, __) => notifyListeners());
+  }
+}
+
 GoRouter createRouter(Ref ref) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
+    refreshListenable: _AuthChangeNotifier(ref),
     
     redirect: (context, state) {
       final user = ref.read(authProvider);
@@ -102,5 +110,9 @@ String _getHomeRoute(UserRole role) {
   }
 }
 
-// Le provider du router — permet à main.dart d'y accéder
-final routerProvider = Provider<GoRouter>((ref) => createRouter(ref));
+final routerProvider = Provider<GoRouter>((ref) {
+  ApiHelper.setUnauthorizedCallback(() {
+    ref.read(authProvider.notifier).logout();
+  });
+  return createRouter(ref);
+});

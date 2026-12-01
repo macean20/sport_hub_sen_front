@@ -32,6 +32,25 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
   final Set<int> _evaluatedCoachIds = {};
   final Set<int> _evaluatingCoachIds = {};
 
+  late Future<List<ReservationModel>> _reservationsFuture;
+  late Future<List<SeanceModel>> _seancesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerDonnees();
+  }
+
+  void _chargerDonnees() {
+    final token = ref.read(authProvider)?.token ?? '';
+    _reservationsFuture = _reservationService.getMesReservations(token);
+    _seancesFuture = _coachService.getMesSeances(token);
+  }
+
+  Future<void> _refresh() async {
+    setState(_chargerDonnees);
+  }
+
   @override
   Widget build(BuildContext context) {
     final token = ref.watch(authProvider)?.token ?? '';
@@ -118,18 +137,22 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
                   ),
                   const SizedBox(height: 16),
                   Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        children: [
-                          if (_selectedFilter == 0)
-                            _buildTerrains(token)
-                          else if (_selectedFilter == 1)
-                            _buildSeances(token)
-                          else
-                            _buildTournoisVide(),
-                          const SizedBox(height: 30),
-                        ],
+                    child: RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: _refresh,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: Column(
+                          children: [
+                            if (_selectedFilter == 0)
+                              _buildTerrains()
+                            else if (_selectedFilter == 1)
+                              _buildSeances()
+                            else
+                              _buildTournoisVide(),
+                            const SizedBox(height: 30),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -144,9 +167,9 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
 
   // ── Terrains ──────────────────────────────────────────────
 
-  Widget _buildTerrains(String token) {
+  Widget _buildTerrains() {
     return FutureBuilder<List<ReservationModel>>(
-      future: _reservationService.getMesReservations(token),
+      future: _reservationsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
@@ -1357,9 +1380,9 @@ class _HistoriqueTabState extends ConsumerState<HistoriqueTab> {
 
   // ── Séances coach ─────────────────────────────────────────
 
-  Widget _buildSeances(String token) {
+  Widget _buildSeances() {
     return FutureBuilder<List<SeanceModel>>(
-      future: _coachService.getMesSeances(token),
+      future: _seancesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(

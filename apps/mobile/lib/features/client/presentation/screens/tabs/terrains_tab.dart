@@ -159,7 +159,13 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
                 const SizedBox(height: 16),
                 _buildFilters(),
                 const SizedBox(height: 16),
-                Expanded(child: _buildContent()),
+                Expanded(
+                  child: RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: () => _chargerTerrains(reset: true),
+                    child: _buildContent(),
+                  ),
+                ),
               ],
             ),
           ),
@@ -249,30 +255,41 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
     );
   }
 
+  Widget _buildScrollable(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(height: constraints.maxHeight, child: child),
+      ),
+    );
+  }
+
   Widget _buildContent() {
     if (_isLoading || _isFilterLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return _buildScrollable(
+        const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
 
     if (_errorMessage != null && _terrains.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-            const SizedBox(height: 12),
-            Text(
-              _errorMessage!,
-              style: const TextStyle(color: AppColors.error),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _chargerTerrains(reset: true),
-              child: const Text('Réessayer'),
-            ),
-          ],
+      return _buildScrollable(
+        Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                _errorMessage!,
+                style: const TextStyle(color: AppColors.error),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => _chargerTerrains(reset: true),
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -280,19 +297,21 @@ class _TerrainsTabState extends ConsumerState<TerrainsTab> {
     final filtres = _terrainsFiltres;
 
     if (filtres.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, color: Colors.grey.shade400, size: 48),
-            const SizedBox(height: 12),
-            Text(
-              _searchQuery.isNotEmpty
-                  ? 'Aucun terrain pour "$_searchQuery"'
-                  : 'Aucun terrain disponible',
-              style: TextStyle(color: Colors.grey.shade500),
-            ),
-          ],
+      return _buildScrollable(
+        Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.search_off, color: Colors.grey.shade400, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                _searchQuery.isNotEmpty
+                    ? 'Aucun terrain pour "$_searchQuery"'
+                    : 'Aucun terrain disponible',
+                style: TextStyle(color: Colors.grey.shade500),
+              ),
+            ],
+          ),
         ),
       );
     }
