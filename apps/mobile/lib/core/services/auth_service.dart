@@ -1,18 +1,9 @@
 import 'package:dio/dio.dart';
 import '../models/user_model.dart';
-import '../../constants/api_constants.dart';
+import 'api_helper.dart';
 
 class AuthService {
-  static const String _baseUrl = ApiConstants.baseUrl;
-
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: _baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
+  final Dio _dio = ApiHelper.createDio();
 
   Future<UserModel> register(RegisterRequest request) async {
     try {
@@ -22,7 +13,7 @@ class AuthService {
       );
       return UserModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _handleError(e);
+      throw ApiHelper.readError(e, 'Inscription impossible');
     }
   }
 
@@ -34,23 +25,7 @@ class AuthService {
       );
       return UserModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _handleError(e);
+      throw ApiHelper.readError(e, 'Connexion impossible');
     }
-  }
-
-  String _handleError(DioException e) {
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.connectionTimeout) {
-      return 'Connexion impossible — vérifie ta connexion internet';
-    }
-
-    final data = e.response?.data;
-    if (data is Map<String, dynamic> && data['message'] != null) {
-      return data['message']
-          .toString()
-          .replaceAll('Une erreur est survenue : ', '');
-    }
-
-    return 'Erreur ${e.response?.statusCode ?? "réseau"}: ${e.message}';
   }
 }

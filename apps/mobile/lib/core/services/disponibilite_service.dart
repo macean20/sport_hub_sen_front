@@ -1,16 +1,9 @@
 import 'package:dio/dio.dart';
-import '../../constants/api_constants.dart';
 import '../models/disponibilite_model.dart';
+import 'api_helper.dart';
 
 class DisponibiliteService {
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: ApiConstants.baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
+  final Dio _dio = ApiHelper.createDio();
 
   Future<List<DisponibiliteModel>> getDisponibilitesTerrain({
     required int terrainId,
@@ -19,14 +12,13 @@ class DisponibiliteService {
     try {
       final response = await _dio.get(
         '/api/disponibilites/terrain/$terrainId',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
-
       return (response.data as List)
           .map((json) => DisponibiliteModel.fromJson(json))
           .toList();
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de charger les disponibilites');
+      throw ApiHelper.readError(e, 'Impossible de charger les disponibilites');
     }
   }
 
@@ -37,14 +29,13 @@ class DisponibiliteService {
     try {
       final response = await _dio.get(
         '/api/gestionnaire/terrains/$terrainId/disponibilites',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
-
       return (response.data as List)
           .map((json) => DisponibiliteModel.fromJson(json))
           .toList();
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de charger les disponibilites');
+      throw ApiHelper.readError(e, 'Impossible de charger les disponibilites');
     }
   }
 
@@ -68,12 +59,11 @@ class DisponibiliteService {
           'heureDebut': heureDebut,
           'heureFin': heureFin,
         },
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
-
       return DisponibiliteModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible d ajouter la disponibilite');
+      throw ApiHelper.readError(e, 'Impossible d ajouter la disponibilite');
     }
   }
 
@@ -97,12 +87,11 @@ class DisponibiliteService {
           'heureDebut': heureDebut,
           'heureFin': heureFin,
         },
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
-
       return DisponibiliteModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible d ajouter la disponibilite');
+      throw ApiHelper.readError(e, 'Impossible d ajouter la disponibilite');
     }
   }
 
@@ -115,26 +104,11 @@ class DisponibiliteService {
       final response = await _dio.patch(
         '/api/disponibilites/$disponibiliteId/statut',
         queryParameters: {'statut': statut},
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
-
       return DisponibiliteModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Service statut disponibilite indisponible');
+      throw ApiHelper.readError(e, 'Service statut disponibilite indisponible');
     }
-  }
-
-  String _readError(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map<String, dynamic> && data['message'] != null) {
-      return data['message'].toString().replaceAll(
-        'Une erreur est survenue : ',
-        '',
-      );
-    }
-    if (e.response?.statusCode == 401) {
-      return 'Session expiree, reconnecte-toi';
-    }
-    return fallback;
   }
 }

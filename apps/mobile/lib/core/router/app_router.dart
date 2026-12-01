@@ -25,13 +25,11 @@ GoRouter createRouter(Ref ref) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     
-    // Le "guard" — vérifie à chaque navigation si l'accès est autorisé
     redirect: (context, state) {
       final user = ref.read(authProvider);
       final isAuthenticated = user != null;
       final location = state.matchedLocation;
 
-      // Si pas connecté et essaie d'accéder à une page protégée → Login
       final protectedRoutes = [
         AppRoutes.homeClient,
         AppRoutes.homeCoach,
@@ -42,13 +40,25 @@ GoRouter createRouter(Ref ref) {
         return AppRoutes.login;
       }
 
-      // Si déjà connecté et essaie d'aller sur login/register → redirige vers son interface
-      if (isAuthenticated &&
-          (location == AppRoutes.login || location == AppRoutes.register)) {
-        return _getHomeRoute(user.role);
+      if (isAuthenticated) {
+        if (location == AppRoutes.login || location == AppRoutes.register) {
+          return _getHomeRoute(user.role);
+        }
+        // Contrôle d'accès par rôle — empêche qu'un CLIENT accède à /home/coach
+        if (location == AppRoutes.homeCoach && user.role != UserRole.COACH) {
+          return _getHomeRoute(user.role);
+        }
+        if (location == AppRoutes.homeGestionnaire &&
+            user.role != UserRole.GESTIONNAIRE) {
+          return _getHomeRoute(user.role);
+        }
+        if (location == AppRoutes.homeClient &&
+            user.role != UserRole.CLIENT) {
+          return _getHomeRoute(user.role);
+        }
       }
 
-      return null; // null = pas de redirection, on affiche la page demandée
+      return null;
     },
 
     routes: [

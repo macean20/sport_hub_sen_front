@@ -1,44 +1,14 @@
-// import 'package:flutter_riverpod/flutter_riverpod.dart';
-// import '../models/user_model.dart';
-
-// // Notifier<UserModel?> gère un état qui peut être un UserModel ou null
-// class AuthNotifier extends Notifier<UserModel?> {
-//   // Au démarrage personne n'est connecté → null
-//   @override
-//   UserModel? build() => null;
-
-//   // Appelée après un login ou register réussi
-//   void login(UserModel user) {
-//     state = user;
-//   }
-
-//   // Appelée quand l'utilisateur se déconnecte
-//   void logout() {
-//     state = null;
-//   }
-
-//   // Indique si quelqu'un est connecté
-//   bool get isAuthenticated => state != null;
-
-//   // Retourne le rôle de l'utilisateur connecté
-//   UserRole? get currentRole => state?.role;
-// }
-
-// // Le provider global
-// final authProvider = NotifierProvider<AuthNotifier, UserModel?>(
-//   () => AuthNotifier(),
-// );
-
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/user_model.dart';
 
 class AuthNotifier extends Notifier<UserModel?> {
   static const _sessionKey = 'sporthub_user_session';
+  static const _storage = FlutterSecureStorage();
 
   @override
   UserModel? build() => null;
@@ -73,8 +43,7 @@ class AuthNotifier extends Notifier<UserModel?> {
   }
 
   Future<UserModel?> restoreSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_sessionKey);
+    final raw = await _storage.read(key: _sessionKey);
     if (raw == null || raw.isEmpty) return null;
 
     try {
@@ -83,14 +52,14 @@ class AuthNotifier extends Notifier<UserModel?> {
 
       final user = UserModel.fromJson(decoded);
       if (user.token.isEmpty) {
-        await prefs.remove(_sessionKey);
+        await _storage.delete(key: _sessionKey);
         return null;
       }
 
       state = user;
       return user;
     } catch (_) {
-      await prefs.remove(_sessionKey);
+      await _storage.delete(key: _sessionKey);
       return null;
     }
   }
@@ -100,13 +69,14 @@ class AuthNotifier extends Notifier<UserModel?> {
   UserRole? get currentRole => state?.role;
 
   Future<void> _saveSession(UserModel user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_sessionKey, jsonEncode(user.toJson()));
+    await _storage.write(
+      key: _sessionKey,
+      value: jsonEncode(user.toJson()),
+    );
   }
 
   Future<void> _clearSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_sessionKey);
+    await _storage.delete(key: _sessionKey);
   }
 }
 

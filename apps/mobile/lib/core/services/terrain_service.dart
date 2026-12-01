@@ -1,18 +1,10 @@
 import 'package:dio/dio.dart';
 
-import '../../constants/api_constants.dart';
 import '../models/terrain_model.dart';
+import 'api_helper.dart';
 
 class TerrainService {
-  static final String _baseUrl = ApiConstants.baseUrl;
-
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: _baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-    ),
-  );
+  final Dio _dio = ApiHelper.createDio();
 
   Future<Map<String, dynamic>> getTerrainsPage(
     String token, {
@@ -23,7 +15,7 @@ class TerrainService {
       final response = await _dio.get(
         '/api/terrains',
         queryParameters: {'page': page, 'size': size},
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
 
       final data = response.data;
@@ -42,7 +34,7 @@ class TerrainService {
 
       return {'content': const [], 'last': true, 'totalElements': 0};
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de charger les terrains');
+      throw ApiHelper.readError(e, 'Impossible de charger les terrains');
     }
   }
 
@@ -61,11 +53,11 @@ class TerrainService {
       final response = await _dio.get(
         '/api/terrains/type',
         queryParameters: {'type': type},
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
       return _parseList(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de filtrer par type');
+      throw ApiHelper.readError(e, 'Impossible de filtrer par type');
     }
   }
 
@@ -77,11 +69,11 @@ class TerrainService {
       final response = await _dio.get(
         '/api/terrains/localisation',
         queryParameters: {'ville': ville},
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
       return _parseList(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de filtrer par localisation');
+      throw ApiHelper.readError(e, 'Impossible de filtrer par localisation');
     }
   }
 
@@ -93,38 +85,38 @@ class TerrainService {
       final response = await _dio.get(
         '/api/terrains/prix',
         queryParameters: {'prix': prix},
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
       return _parseList(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de filtrer par prix');
+      throw ApiHelper.readError(e, 'Impossible de filtrer par prix');
     }
   }
 
   List<TerrainModel> _parseList(dynamic data) {
-    final list = data is List
+    final List list = data is List
         ? data
         : data is Map
         ? (data['content'] as List? ?? const [])
         : const [];
-    return (list as List).map((json) => TerrainModel.fromJson(json)).toList();
+    return list.map((json) => TerrainModel.fromJson(json)).toList();
   }
 
   Future<List<TerrainModel>> getMesTerrainsGestionnaire(String token) async {
     try {
       final response = await _dio.get(
         '/api/gestionnaire/terrains',
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
       final data = response.data;
-      final list = data is List
+      final List list = data is List
           ? data
           : data is Map<String, dynamic>
-          ? data['content'] as List? ?? const []
+          ? (data['content'] as List? ?? const [])
           : const [];
       return list.map((json) => TerrainModel.fromJson(json)).toList();
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de charger tes terrains');
+      throw ApiHelper.readError(e, 'Impossible de charger tes terrains');
     }
   }
 
@@ -150,12 +142,11 @@ class TerrainService {
           if (imageUrl != null && imageUrl.trim().isNotEmpty)
             'imageUrl': imageUrl.trim(),
         },
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
-
       return TerrainModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de creer le terrain');
+      throw ApiHelper.readError(e, 'Impossible de creer le terrain');
     }
   }
 
@@ -182,12 +173,11 @@ class TerrainService {
           if (imageUrl != null && imageUrl.trim().isNotEmpty)
             'imageUrl': imageUrl.trim(),
         },
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
-
       return TerrainModel.fromJson(response.data);
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de modifier le terrain');
+      throw ApiHelper.readError(e, 'Impossible de modifier le terrain');
     }
   }
 
@@ -198,37 +188,10 @@ class TerrainService {
     try {
       await _dio.delete(
         '/api/gestionnaire/terrains/$terrainId',
-        options: _authOptions(token),
+        options: ApiHelper.authOptions(token),
       );
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible de supprimer le terrain');
+      throw ApiHelper.readError(e, 'Impossible de supprimer le terrain');
     }
-  }
-
-  String _readError(DioException e, String fallback) {
-    final statusCode = e.response?.statusCode;
-    if (statusCode == 401 || statusCode == 403) {
-      return 'Session expiree ou invalide. Deconnecte-toi puis reconnecte-toi.';
-    }
-
-    final data = e.response?.data;
-    if (data is Map<String, dynamic> && data['message'] != null) {
-      return data['message'].toString().replaceAll(
-        'Une erreur est survenue : ',
-        '',
-      );
-    }
-    if (data is String && data.trim().isNotEmpty) {
-      return data.trim();
-    }
-    return fallback;
-  }
-
-  Options _authOptions(String token) {
-    final cleanedToken = token.trim();
-    if (cleanedToken.isEmpty) {
-      return Options();
-    }
-    return Options(headers: {'Authorization': 'Bearer $cleanedToken'});
   }
 }

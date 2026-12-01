@@ -1,23 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/models/user_model.dart';
 import '../../../../core/router/app_router.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Après 2 secondes, on redirige vers Login
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) context.go(AppRoutes.login);
-    });
+    _init();
+  }
+
+  Future<void> _init() async {
+    final user = await ref.read(authProvider.notifier).restoreSession();
+    if (!mounted) return;
+
+    if (user != null) {
+      context.go(_roleRoute(user.role));
+    } else {
+      context.go(AppRoutes.login);
+    }
+  }
+
+  String _roleRoute(UserRole role) {
+    switch (role) {
+      case UserRole.COACH:
+        return AppRoutes.homeCoach;
+      case UserRole.GESTIONNAIRE:
+        return AppRoutes.homeGestionnaire;
+      default:
+        return AppRoutes.homeClient;
+    }
   }
 
   @override
@@ -28,8 +50,6 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Icon(Icons.sports_basketball,
-            //     size: 80, color: AppColors.primary),
             Image.asset(
               'assets/images/sporthub_logo.png',
               width: 180,

@@ -23,17 +23,15 @@ class TerrainModel {
 
   factory TerrainModel.fromJson(Map<String, dynamic> json) {
     return TerrainModel(
-      id: json['id'],
-      nom: json['nom'],
-      localisation: json['localisation'],
-      type: json['type'],
-      prixHeure: (json['prixHeure'] as num).toDouble(),
-      description: json['description'] ?? '',
-      imageUrl: json['imageUrl'],
-      gestionnaireId: json['gestionnaireId'],
-      noteMoyenne: json['noteMoyenne'] != null
-          ? (json['noteMoyenne'] as num).toDouble()
-          : 0.0,
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      nom: json['nom'] as String? ?? '',
+      localisation: json['localisation'] as String? ?? '',
+      type: json['type'] as String? ?? '',
+      prixHeure: (json['prixHeure'] as num?)?.toDouble() ?? 0.0,
+      description: json['description'] as String? ?? '',
+      imageUrl: json['imageUrl'] as String?,
+      gestionnaireId: (json['gestionnaireId'] as num?)?.toInt(),
+      noteMoyenne: (json['noteMoyenne'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

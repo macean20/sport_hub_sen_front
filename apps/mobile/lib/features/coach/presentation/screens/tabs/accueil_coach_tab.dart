@@ -42,8 +42,8 @@ class AccueilCoachTab extends ConsumerWidget {
         }).toList()..sort((a, b) => a.dateSeance.compareTo(b.dateSeance));
 
         if (snapshot.hasError) {
-          print('Erreur chargement séances: ${snapshot.error}');
-          print('StackTrace: ${snapshot.stackTrace}');
+          debugPrint('Erreur chargement séances: ${snapshot.error}');
+          debugPrint('StackTrace: ${snapshot.stackTrace}');
         }
 
         return SingleChildScrollView(

@@ -52,9 +52,6 @@ class _LocalisationSearchFieldState extends State<LocalisationSearchField> {
         },
         options: Options(headers: {'Accept-Language': 'fr'}),
       );
-      print('NOMINATIM RESPONSE: ${response.data}'); // ← ajout
-      print('SUGGESTIONS COUNT: ${(response.data as List).length}'); // ← ajout
-
       final results = (response.data as List).map((item) {
         final address = item['address'] as Map<String, dynamic>;
         final city =
@@ -82,7 +79,8 @@ class _LocalisationSearchFieldState extends State<LocalisationSearchField> {
       } else {
         _removeOverlay();
       }
-    } catch (_) {
+    } on Exception catch (e) {
+      debugPrint('LocalisationSearch error: $e');
       setState(() => _isLoading = false);
       _removeOverlay();
     }

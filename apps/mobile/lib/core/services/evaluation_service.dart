@@ -1,15 +1,8 @@
 import 'package:dio/dio.dart';
-import '../../constants/api_constants.dart';
+import 'api_helper.dart';
 
 class EvaluationService {
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: ApiConstants.baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
+  final Dio _dio = ApiHelper.createDio();
 
   Future<void> evaluerTerrain({
     required int reservationId,
@@ -32,10 +25,13 @@ class EvaluationService {
           'reservationId': reservationId,
           'seanceCoachId': null,
         },
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible d\'envoyer l\'évaluation');
+      if (e.response?.statusCode == 409) {
+        throw 'Vous avez déjà évalué cette réservation';
+      }
+      throw ApiHelper.readError(e, 'Impossible d\'envoyer l\'évaluation');
     }
   }
 
@@ -60,26 +56,13 @@ class EvaluationService {
           'reservationId': null,
           'seanceCoachId': seanceCoachId,
         },
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+        options: ApiHelper.authOptions(token),
       );
     } on DioException catch (e) {
-      throw _readError(e, 'Impossible d\'envoyer l\'évaluation');
+      if (e.response?.statusCode == 409) {
+        throw 'Vous avez déjà évalué ce coach';
+      }
+      throw ApiHelper.readError(e, 'Impossible d\'envoyer l\'évaluation');
     }
-  }
-
-  String _readError(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map<String, dynamic> && data['message'] != null) {
-      return data['message'].toString().replaceAll(
-        'Une erreur est survenue : ',
-        '',
-      );
-    }
-    if (e.response?.statusCode == 401) return 'Session expirée, reconnecte-toi';
-    if (e.response?.statusCode == 403) return 'Accès réservé';
-    // 409 = évaluation déjà soumise
-    if (e.response?.statusCode == 409)
-      return 'Vous avez déjà évalué cette réservation';
-    return fallback;
   }
 }
